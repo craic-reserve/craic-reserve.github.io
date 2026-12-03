@@ -469,7 +469,7 @@
     function lockPast() {
       var nowH = hrs.nowSlot, isToday = dateIn.value === state.monthData.today, firstOk = null;
       [].forEach.call(timeSel.options, function (o) {
-        var past = isToday && typeof nowH === 'number' && Number(o.value) < nowH - 1e-9;
+        var past = isToday && segValue(form, 'src') !== 'walk' && typeof nowH === 'number' && Number(o.value) < nowH - 1e-9; // 来店（あとから入れる）は、過ぎた時間もOK
         o.disabled = past;
         if (!past && firstOk === null) firstOk = o.value;
       });
@@ -537,6 +537,7 @@
     form.appendChild(mapSum);
     form.appendChild(field('人数', people, null, 'f-people'));
     form.appendChild(el('div', { class: 'f' }, el('div', { class: 'lab', text: 'どこで受けた予約？' }), seg('src', { tel: SRC.tel, sns: SRC.sns, walk: SRC.walk }, 'tel')));
+    form.addEventListener('change', function (e) { if (e.target && e.target.name === 'src') lockPast(); });
     form.appendChild(field('お名前', name, '空のままでもよいです。（「名前なし」で入ります）', 'f-name'));
     form.appendChild(field('電話番号', tel, '空のままでもよいです。', 'f-tel'));
     form.appendChild(el('div', { class: 'f' }, el('label', { for: 'f-note', text: 'ご要望・ご質問' }), note, counter));
@@ -613,7 +614,7 @@
       var nowH = hrs.nowSlot, d = dateIn ? dateIn.value : date0, isToday = d === state.monthData.today;
       [].forEach.call(timeSel.options, function (o) {
         var v = Number(o.value), keepSame = (d === date0 && v === b.h);
-        o.disabled = isToday && typeof nowH === 'number' && v < nowH - 1e-9 && !keepSame;
+        o.disabled = isToday && b.src !== 'walk' && typeof nowH === 'number' && v < nowH - 1e-9 && !keepSame;
       });
     }
     if (dateIn) { dateIn.addEventListener('change', lockPastEdit); dateIn.addEventListener('input', lockPastEdit); }
