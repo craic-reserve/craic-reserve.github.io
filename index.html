@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ネット予約｜IRISH PUB CRAIC（クラック）</title>
+<meta name="description" content="栃木県小山市のアイリッシュパブ IRISH PUB CRAIC（クラック）のネット予約ページです。">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#15110e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1128a">
+</head>
+<body>
+
+<header class="site-header">
+  <span class="logo">CRAIC</span>
+  <nav class="nav" aria-label="お店の情報">
+    <a data-tel>電話する</a>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="brand"><img src="logo.jpg" width="226" height="320" alt="IRISH PUB CRAIC のロゴ"></div>
+  <!-- ホームページには載せない、予約だけの単独ページ。shop-data.js の reserve.endpoint または turnstileSiteKey が空のあいだは、「準備中」と電話だけを出します -->
+  <span id="holidayLine" hidden></span>
+  <section id="reserve" class="sec">
+    <div class="board">
+      <h2>ご予約</h2>
+      <p class="lead"><span class="ph">ネット予約は</span><span class="ph">前日の23:59まで。</span><br><span class="ph">当日のご予約は</span><span class="ph">お電話でお願いします。</span></p>
+      <p class="more reserve-tel"><a class="btn" data-tel>電話する</a></p>
+      <p class="reserve-closed" id="reserveClosed" hidden></p>
+
+      <form id="reserveForm" class="reserve-form" novalidate hidden>
+        <div class="reserve-row">
+          <div>
+            <label for="rDate">ご来店の日</label>
+            <input id="rDate" type="date" required>
+            <p class="field-hint">夜中の0時〜5時にご来店の場合は、前の日をお選びください（例：土曜の深夜1時 → 金曜）。</p>
+          </div>
+          <div>
+            <label for="rPeople">人数</label>
+            <select id="rPeople" required></select>
+          </div>
+        </div>
+        <fieldset class="choice-set">
+          <legend>お席</legend>
+          <div class="choice seat-choice">
+            <label class="choice-item"><input type="radio" name="seat" value="counter" required><span>カウンター<small>ほかのお客様とつなげない席です（1〜8名様）</small></span></label>
+            <label class="choice-item"><input type="radio" name="seat" value="table" required><span>テーブル席<small>人数にあわせて、つなげてお使いします（1〜30名様）</small></span></label>
+          </div>
+          <p class="field-hint">31名様以上のご予約・貸切のご相談は、お電話でお願いします。</p>
+        </fieldset>
+        <div>
+          <label for="rTime">開始のお時間（2時間制）</label>
+          <select id="rTime" required disabled></select>
+          <p class="field-hint" id="rTimeHint" hidden></p>
+        </div>
+        <div class="reserve-row">
+          <div>
+            <label for="rName">お名前</label>
+            <input id="rName" type="text" autocomplete="name" maxlength="30" required>
+          </div>
+          <div>
+            <label for="rTel">お電話番号</label>
+            <input id="rTel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="090-1234-5678" required>
+          </div>
+        </div>
+        <div>
+          <label for="rEmail">メールアドレス</label>
+          <input id="rEmail" type="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="example@gmail.com" required>
+          <p class="field-hint">ご予約の確認と、キャンセル用のURLを、このアドレスにお送りします。届かないときは、迷惑メールのフォルダもご確認ください。</p>
+        </div>
+        <div>
+          <label for="rNote">ご要望・ご質問（なくてもOK）</label>
+          <textarea id="rNote" rows="3" maxlength="200" placeholder="アレルギー・お誕生日・お席のご希望・ご質問など"></textarea>
+          <p class="field-hint">ご質問へのお答えは、お店からお電話でお伝えします。お席のご希望は、お約束できないことがあります。クレジットカード番号やパスワードなどは、書かないでください。</p>
+        </div>
+        <div class="hp-field" aria-hidden="true">
+          <label>この欄は空のままにしてください<input id="rWebsite" type="text" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <div class="cancel-policy" id="reservePolicy" hidden></div>
+        <div class="consent">
+          <p class="consent-text">いただいたお名前・お電話番号・メールアドレス・ご要望は、ご予約に関するご連絡のためだけに使います。ご要望に、アレルギーなど健康に関わることを書かれた場合も、お席・お料理のご対応のためだけに使います。<a href="privacy.html" target="_blank" rel="noopener">くわしくはプライバシーポリシー</a></p>
+          <label class="consent-check"><input id="rConsent" type="checkbox"><span>上の内容を読んで、同意します</span></label>
+        </div>
+        <div class="ts-box">
+          <div id="rTurnstile"></div>
+          <p class="field-hint">いたずら防止のため、入力を始めると「人間かどうかの確認」が表示されます（Cloudflare Turnstile）。</p>
+        </div>
+        <p class="reserve-error" id="reserveError" role="alert" hidden></p>
+        <button class="btn reserve-submit" id="reserveSubmit" type="submit">予約する</button>
+        <p class="note" id="reserveNote"></p>
+      </form>
+
+      <div class="reserve-done" id="reserveDone" role="status" hidden></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <p class="footer-logo">IRISH PUB CRAIC</p>
+  <p data-shop="address"></p>
+  <p>電話 <a data-tel data-shop="tel"></a></p>
+  <p><a href="privacy.html" data-privacy>プライバシーポリシー</a></p>
+  <p class="copy">© <span id="year"></span> <span data-shop="name"></span></p>
+</footer>
+
+<script src="shop-data.js?v=1125a"></script>
+<script src="main.js?v=1125a"></script>
+</body>
+</html>
