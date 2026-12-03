@@ -120,9 +120,10 @@
       function shortLabel(ymd) { var p = ymd.split('-').map(Number); return p[1] + '/' + p[2] + '（' + '日月火水木金土'.charAt(new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()) + '）'; }
       function checked(name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
 
-      // 日付の選べる範囲：あした〜daysAhead 日先（当日は選べない）
+      // 日付の選べる範囲：きょう〜daysAhead 日先。ただし受付はあしたから。きょう（当日）を選んだら、選べなくするのではなく
+      // 「当日はお電話でお願いします」と知らせる（12/3：当日を選ぶと、時間の欄が空のままで、わけがわからなかったため）
       var days = Number(R.daysAhead) || 60;
-      function setDateRange() { fDate.min = jstDay(1); fDate.max = jstDay(days); }
+      function setDateRange() { fDate.min = jstDay(0); fDate.max = jstDay(days); }
       setDateRange();
 
       // お店がお休みにした日（オーナーがLINEで送ったもの）をGASから取ってくる。取れなくても、予約はできる（送るときにGAS側でも断る）
@@ -184,7 +185,8 @@
       function loadSlots() {
         var date = fDate.value, people = fPeople.value, seat = checked('seat');
         if (!date || !people || !seat) { resetTime(); return; }
-        if (date < jstDay(1) || date > jstDay(days)) { resetTime('日付を選びなおしてください'); return; }
+        if (date < jstDay(1)) { resetTime('当日のご予約は、お電話でお願いします'); return; }
+        if (date > jstDay(days)) { resetTime('日付を選びなおしてください'); return; }
         if (closed.indexOf(date) >= 0) { resetTime('お店のお休みの日です'); return; }
         if (!window.fetch) { resetTime('お電話でご予約をお願いします'); return; }
         var seq = ++availSeq, keep = fTime.value;
@@ -361,7 +363,8 @@
       // 日付・人数・お席を選んだ時点で、空いている時間を出す。お休みの日なら、先に知らせる
       fDate.addEventListener('change', function () {
         clearBad(); errBox.hidden = true;
-        if (closed.indexOf(fDate.value) >= 0) showErr('その日は、お店がお休みです。別の日を選んでください。', null);
+        if (fDate.value && fDate.value < jstDay(1)) showErr('ネット予約は前日の23:59までです。当日のご予約は、お電話でお願いします。', null, true);
+        else if (closed.indexOf(fDate.value) >= 0) showErr('その日は、お店がお休みです。別の日を選んでください。', null);
         loadSlots();
       });
       fPeople.addEventListener('change', loadSlots);

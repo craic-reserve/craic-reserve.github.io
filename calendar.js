@@ -35,8 +35,9 @@
     nf: 'その予約は、すでに消えています。',
     nfvisit: '14時の掃除で、記録に入りました。画面からは直せません。直すときは、制作者に連絡してください。',
     past: '過ぎた日の予約は、キャンセル・訂正できません。（来店の記録の元になるため）',
+    pastTime: 'もう過ぎた時間には入れられません。いまの時間か、これから先の時間を選んでください。',
     visited: '来店（か「来なかった」）を記録ずみの予約です。キャンセル・訂正するときは、先に「未入力に戻す」を押してください。',
-    webdate: 'ネット予約の日付は、直せません。（お客さまのメールのURLに日付が入っているため）取り消して、入れ直してください。',
+    webdate: 'ネット予約の日付は、直せません。（お客さまのメールのURLに日付が入っているため）取り消して、入れ直してください。（取り消すと、お客さまにキャンセルのメールが届きます。日付を変えることを、先にお電話などでお伝えください）',
     netedit: '通信できませんでした。直ったかもしれません。日の一覧（日付を移したときは、移した先の日も）で確かめてから、もう一度ためしてください。',
     nfedit: 'その予約が、見つかりません。もう直っているかもしれません。日の一覧（日付を移したときは、移した先の日も）で確かめてください。',
     error: 'うまくいきませんでした。もう一度ためしてください。'
@@ -428,14 +429,14 @@
   }
 
   function cancelBooking(b) {
-    var date = state.date;
-    confirmBox(dateLabel(date) + ' ' + hourLabel(b.h) + '\n' + nameOf(b) + '　' + b.people + '名\n\nこの予約を消しますか？\n（消すと、元には戻せません。お客さまには、LINEでは知らせません）', 'はい、消す', 'いいえ', true).then(function (yes) {
+    var date = state.date, webOne = (b.src || 'web') === 'web';
+    confirmBox(dateLabel(date) + ' ' + hourLabel(b.h) + '\n' + nameOf(b) + '　' + b.people + '名\n\nこの予約を消しますか？\n（消すと、元には戻せません。' + ((b.src || 'web') === 'web' ? 'ネット予約のお客さまには、キャンセルのメールが届きます。LINEでは知らせません）' : 'お客さまには、何も知らせません）'), 'はい、消す', 'いいえ', true).then(function (yes) {
       if (!yes) return;
       setBusy(true);
       api('cal_cancel', { date: date, no: b.no }).then(function (r) {
         setBusy(false);
         if (!r.ok && r.reason !== 'nf') { toast(ERR[r.reason] || ERR.error, true); return; }
-        toast(r.ok ? '予約を消しました' : ERR.nf, !r.ok);
+        toast(r.ok ? '予約を消しました' + (r.mailed === true ? '（お客さまに、キャンセルのメールを送りました）' : r.mailed === false ? '（メールは送れませんでした。お客さまには、お電話でお伝えください）' : r.mailed === null && webOne ? '（メールは送っていません。お客さまには、必要ならお電話でお伝えください）' : '') : ERR.nf, !r.ok || r.mailed === false);
         openDay(date);
       });
     });
@@ -464,6 +465,20 @@
     var stepH = hrs.step || 1; // GASが古くて刻みを教えないときは、1時間（古いGASは15分を読めない）
     for (var h = hrs.first; h <= (hrs.manualLast || hrs.last) + 1e-9; h += stepH) timeSel.appendChild(el('option', { value: String(h), text: hourLabel(h) }));
     timeSel.value = (hrs.first <= 20 && 20 <= hrs.last) ? '20' : String(hrs.first);
+    // 今日の、もう過ぎた時間は選べなくする（サーバー側でも断る）。日付を変えたら、つけ直す
+    function lockPast() {
+      var nowH = hrs.nowSlot, isToday = dateIn.value === state.monthData.today, firstOk = null;
+      [].forEach.call(timeSel.options, function (o) {
+        var past = isToday && typeof nowH === 'number' && Number(o.value) < nowH - 1e-9;
+        o.disabled = past;
+        if (!past && firstOk === null) firstOk = o.value;
+      });
+      var cur = timeSel.options[timeSel.selectedIndex];
+      if ((!cur || cur.disabled) && firstOk !== null) timeSel.value = firstOk;
+    }
+    dateIn.addEventListener('change', lockPast);
+    dateIn.addEventListener('input', lockPast);
+    lockPast();
     var people = el('input', { type: 'number', id: 'f-people', inputmode: 'numeric', min: '1', max: String((state.monthData.max || MAX_PEOPLE).table), value: '2' });
     var name = el('input', { type: 'text', id: 'f-name', maxlength: '30', autocomplete: 'off', placeholder: '例）山田 太郎' });
     var tel = el('input', { type: 'tel', id: 'f-tel', inputmode: 'tel', maxlength: '14', autocomplete: 'off', placeholder: '例）09012345678' });
@@ -593,6 +608,16 @@
     var maxes = state.monthData.max || MAX_PEOPLE;
     var people = el('input', { type: 'number', id: 'e-people', inputmode: 'numeric', min: '1', max: String(isMulti ? maxes.multi : maxes.table), value: String(b.people) });
     var dateIn = isWeb ? null : el('input', { type: 'date', id: 'e-date', required: 'required', value: date0, min: state.monthData.today, max: state.monthData.last });
+    // 今日の、もう過ぎた時間には、直せなくする。ただし、いまの予約の時間（変えないとき）は、そのまま選べる
+    function lockPastEdit() {
+      var nowH = hrs.nowSlot, d = dateIn ? dateIn.value : date0, isToday = d === state.monthData.today;
+      [].forEach.call(timeSel.options, function (o) {
+        var v = Number(o.value), keepSame = (d === date0 && v === b.h);
+        o.disabled = isToday && typeof nowH === 'number' && v < nowH - 1e-9 && !keepSame;
+      });
+    }
+    if (dateIn) { dateIn.addEventListener('change', lockPastEdit); dateIn.addEventListener('input', lockPastEdit); }
+    lockPastEdit();
     var name = el('input', { type: 'text', id: 'e-name', maxlength: '30', autocomplete: 'off', value: b.name || '' });
     var tel = el('input', { type: 'tel', id: 'e-tel', inputmode: 'tel', maxlength: '14', autocomplete: 'off', value: b.tel || '' });
     var note = el('textarea', { id: 'e-note', maxlength: '200' });
