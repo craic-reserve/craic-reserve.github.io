@@ -255,6 +255,10 @@ ul.menu b{color:var(--gold);font-weight:400;white-space:nowrap}
 /* プライバシーポリシーのページ（privacy.html） */
 .pp-title{margin:0 0 6px;text-align:center;color:var(--gold);font-weight:600;font-size:20px;letter-spacing:.2em;padding-bottom:10px;border-bottom:1px solid #f0c75a88}
 
+/* プライバシーポリシーは文章が長く、板が縦に長いので、手描き枠（板の高さに引き伸ばす絵）が文字に重なる。→ この1ページだけ、ふつうの細い枠線にする（12/3） */
+#privacy .board{padding:36px 26px 32px}
+#privacy .board::before{background:none;border:1px solid #efe6d899;border-radius:3px}
+
 /* 予約欄の下の注意書きが、手描き枠の下の線と重ならないように、下に余白を足す（11/24） */
 #reserve .board{padding-bottom:64px}
 #reserveNote{margin:18px 12px 0;padding:14px 16px 16px;line-height:1.8}
