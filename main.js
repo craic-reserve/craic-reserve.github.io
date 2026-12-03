@@ -339,7 +339,7 @@
         done.appendChild(el('p', { class: 'more' }, [el('a', { class: 'btn', href: telHref, text: '電話する' })]));
         var again = el('button', { class: 'btn', type: 'button', text: '別の予約を入れる' });
         again.addEventListener('click', function () {
-          done.hidden = true; form.hidden = false; form.reset(); clearBad(); errBox.hidden = true; setDateRange();
+          done.hidden = true; form.hidden = false; form.reset(); clearBad(); errBox.hidden = true; setDateRange(); if ($('rLateHint')) $('rLateHint').hidden = true;
           fillPeople(); resetTime(); resetTs();
           $('reserve').scrollIntoView({ block: 'start' });
         });
@@ -361,8 +361,22 @@
       };
 
       // 日付・人数・お席を選んだ時点で、空いている時間を出す。お休みの日なら、先に知らせる
+      // きょう（当日）を選んだら、日付欄のすぐ下に「お電話で」を出す（スマホでは、下のエラー欄が画面の外になるため）
+      var lateHint = $('rLateHint');
+      function updateLate() {
+        if (!lateHint) return;
+        if (fDate.value && fDate.value < jstDay(1)) {
+          lateHint.textContent = '';
+          lateHint.appendChild(txt('ネット予約は前日の23:59までです。当日のご予約は、お電話でお願いします。'));
+          lateHint.appendChild(el('br'));
+          lateHint.appendChild(el('a', { href: telHref, text: '📞 ' + (S.tel || '') }));
+          lateHint.hidden = false;
+        } else lateHint.hidden = true;
+      }
+      fDate.addEventListener('input', updateLate);
       fDate.addEventListener('change', function () {
         clearBad(); errBox.hidden = true;
+        updateLate();
         if (fDate.value && fDate.value < jstDay(1)) showErr('ネット予約は前日の23:59までです。当日のご予約は、お電話でお願いします。', null, true);
         else if (closed.indexOf(fDate.value) >= 0) showErr('その日は、お店がお休みです。別の日を選んでください。', null);
         loadSlots();

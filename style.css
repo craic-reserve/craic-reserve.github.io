@@ -130,6 +130,9 @@ ul.menu b{color:var(--gold);font-weight:400;white-space:nowrap}
 .reserve-form input:focus,.reserve-form select:focus,.reserve-form textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
 .reserve-form .is-bad{border-color:#ff8a7a;background:#b3261e26}
 .hp-field{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden} /* 機械よけ。人の目には見えない */
+/* きょう（当日）を選んだとき、日付欄のすぐ下に出す「お電話で」の案内（12/3：送信ボタンの近くのエラー欄だけだと、画面の外で気づかれない） */
+.late-hint{margin:8px 0 0;padding:10px 12px;background:#b3261e;color:#fff;font-size:14px;line-height:1.7;border-radius:3px}
+.late-hint a{color:#fff;font-weight:600;white-space:nowrap}
 .reserve-error{margin:0;padding:10px 14px;background:#b3261e;color:#fff;font-size:14px}
 .reserve-error a{color:#fff;white-space:nowrap}
 .reserve-submit{width:100%;font:inherit;font-size:16px;cursor:pointer}
