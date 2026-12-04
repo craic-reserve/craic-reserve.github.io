@@ -132,9 +132,9 @@
     });
     return u;
   }
-  // 席の図（下が入口・上が奥）。いちばん奥＝カウンター（くっつけられない）／奥の横2つ＝D・E（4人）／左の縦＝入口側から A（2人）・B・C（4人）／右の縦＝F・G（6人）。どのテーブルもくっつけられる。
+  // 席の図（上が奥・入口は右下）。お店は横長。いちばん奥＝カウンター（くっつけられない）／手前の横1列＝左から C・B（4人）・A（2人）／その奥＝D・E（4人。C・B の1つ奥）／右端の縦＝F（奥）・G（6人）。どのテーブルもくっつけられる。
   // ※卓の大きさは GAS の tables の順（[2,4,4,4,4,6,6]）。並びは calendar.css の .ta0〜.ta6 で決めている。
-  // ※左手 A・B・C を縦の列にしているのは仮（12/3 のメモ。縦か横かは、オーナーに未確認）
+  // ※並びは本人の指示（12/4 夜）。オーナーの確認はまだ
   // sel＝選んでいる席 {id:true}、use＝使われている席（usage の結果。なければ null）、onToggle＝押したときの動き（なければ、見るだけ）
   function seatMap(sel, use, onToggle) {
     var md = state.monthData || {}, nT = (md.tables || [2, 4, 4, 4, 4, 6, 6]).length;
@@ -149,13 +149,13 @@
       var state_ = on ? (onToggle ? '選択中' : 'この予約') : (busy ? '使用中' : (nearOnly ? '前後に予約' : (onToggle ? '空き' : '')));
       if (!on && use && id === 'counter' && use.z.counter > 0) state_ = use.z.counter >= unitSeats(id) ? '全席使用' : '使用 ' + use.z.counter + '/' + unitSeats(id) + '席';
       var attrs = { class: 'tile ' + area + (on ? ' on' : '') + (busy ? ' busy' : '') + (nearOnly ? ' near' : '') + (down ? ' link-down' : '') };
+      attrs['aria-label'] = (id.charAt(0) === 't' ? label : 'カウンター') + ' ' + unitSeats(id) + '席' + (state_ ? ' ' + state_ : '');
       if (onToggle) { attrs.type = 'button'; attrs['aria-pressed'] = on ? 'true' : 'false'; attrs.onclick = function () { onToggle(id); }; }
-      var node = el(onToggle ? 'button' : 'div', attrs, el('span', { class: 'tn', text: id.charAt(0) === 't' ? label : 'カウンター' }), el('span', { class: 'ts', text: unitSeats(id) + '席' }), el('span', { class: 'tst', text: state_ }));
+      var node = el(onToggle ? 'button' : 'div', attrs, el('span', { class: 'tn' + (id.charAt(0) === 't' ? ' tl' : ''), text: id.charAt(0) === 't' ? 'ABCDEFGHIJ'.charAt(idx) : 'カウンター' }), el('span', { class: 'ts', text: unitSeats(id) + '席' }), el('span', { class: 'tst', text: state_ }));
       return node;
     }
     for (var i = 0; i < nT; i++) wrap.appendChild(tile('t' + i, 'ta' + i));
     wrap.appendChild(tile('counter', 'tcounter'));
-    wrap.appendChild(el('div', { class: 'maplabel maisle', text: '通路' }));
     wrap.appendChild(el('div', { class: 'maplabel mback', text: '奥' }));
     wrap.appendChild(el('div', { class: 'maplabel mdoor', text: '入口' }));
     return wrap;
