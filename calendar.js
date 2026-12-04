@@ -11,7 +11,7 @@
   var DEMO = !CFG.liffId && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]demo=1/.test(location.search);
 
   var WEEK = '日月火水木金土';
-  var SEAT = { counter: 'カウンター', table: 'テーブル', multi: '席つなぎ（団体・貸切）' };
+  var SEAT = { counter: 'カウンター', table: 'テーブル', multi: '席を指定（卓・つなぎ）' };
   var SEAT_PICK = { counter: SEAT.counter, table: SEAT.table }; // 予約の追加で選べる席（「席つなぎ」は、別のボタンで）
   var TYPE = { seat: '席のみ' }; // 宴会・コースの特別扱いはしない（予約データの形を変えないため、'seat' だけ残してある）
   var SRC = { web: 'ネット', tel: '電話', sns: 'LINE・SNS', walk: '来店' };
@@ -113,7 +113,28 @@
     });
     return u;
   }
-  // 席の図（下が入口）。上＝カウンター（くっつけられない）／下＝テーブル（A・B・C…。どれもくっつけられる）
+  // 1日の画面の席の図用：その時間（T）に「座っている組」と、「前後2時間に重なる組」を分けて数える
+  //   t[卓番号]＝座っている予約の番号／near[卓番号]＝座ってはいないが重なる予約（いちばん近い1件）／z.counter＝カウンターに座っている人数
+  function dayUse(list, T) {
+    var u = { t: {}, near: {}, z: { counter: 0 }, zNear: false, blocked: false }, dist = {};
+    (list || []).forEach(function (b) {
+      if (Math.abs(b.h - T) >= stayH() - 1e-9) return;
+      var seated = b.h <= T + 1e-9 && T < b.h + stayH() - 1e-9; // GASの activeAt_ と同じ
+      if (b.seat === 'table' || b.seat === 'multi') {
+        (b.tb || []).forEach(function (i) {
+          if (seated) { if (u.t[i] === undefined) u.t[i] = b.no; }
+          else { var d = Math.abs(b.h - T); if (dist[i] === undefined || d < dist[i]) { dist[i] = d; u.near[i] = b.no; } }
+        });
+        if (b.ov) u.blocked = true;
+      }
+      if (b.seat === 'counter') { if (seated) u.z.counter += b.people; else u.zNear = true; }
+      if (b.seat === 'multi' && (b.zn || []).length) { if (seated) u.z.counter += 99; else u.zNear = true; }
+    });
+    return u;
+  }
+  // 席の図（下が入口・上が奥）。いちばん奥＝カウンター（くっつけられない）／奥の横2つ＝D・E（4人）／左の縦＝入口側から A（2人）・B・C（4人）／右の縦＝F・G（6人）。どのテーブルもくっつけられる。
+  // ※卓の大きさは GAS の tables の順（[2,4,4,4,4,6,6]）。並びは calendar.css の .ta0〜.ta6 で決めている。
+  // ※左手 A・B・C を縦の列にしているのは仮（12/3 のメモ。縦か横かは、オーナーに未確認）
   // sel＝選んでいる席 {id:true}、use＝使われている席（usage の結果。なければ null）、onToggle＝押したときの動き（なければ、見るだけ）
   function seatMap(sel, use, onToggle) {
     var md = state.monthData || {}, nT = (md.tables || [2, 4, 4, 4, 4, 6, 6]).length;
@@ -124,14 +145,17 @@
       var idx = id.charAt(0) === 't' ? parseInt(id.slice(1), 10) : -1;
       var down = false; // クラックはテーブルが2列に並ぶため、つながりの印（縦の棒）は出さない（金色になっているのが、選んだ席）
       var label = id.charAt(0) === 't' ? 'テーブル' + 'ABCDEFGHIJ'.charAt(idx) : ZONE_NAME[id];
-      var state_ = on ? (onToggle ? 'つながっている' : 'この予約') : (busy ? '使用中' : (onToggle ? '空き' : ''));
-      var attrs = { class: 'tile ' + area + (on ? ' on' : '') + (busy ? ' busy' : '') + (down ? ' link-down' : '') };
+      var nearOnly = !busy && !!use && (id.charAt(0) === 't' ? !!(use.near && use.near[id.slice(1)] !== undefined) : (id === 'counter' && !!use.zNear && !(use.z.counter > 0)));
+      var state_ = on ? (onToggle ? '選択中' : 'この予約') : (busy ? '使用中' : (nearOnly ? '前後に予約' : (onToggle ? '空き' : '')));
+      if (!on && use && id === 'counter' && use.z.counter > 0) state_ = use.z.counter >= unitSeats(id) ? '全席使用' : '使用 ' + use.z.counter + '/' + unitSeats(id) + '席';
+      var attrs = { class: 'tile ' + area + (on ? ' on' : '') + (busy ? ' busy' : '') + (nearOnly ? ' near' : '') + (down ? ' link-down' : '') };
       if (onToggle) { attrs.type = 'button'; attrs['aria-pressed'] = on ? 'true' : 'false'; attrs.onclick = function () { onToggle(id); }; }
       var node = el(onToggle ? 'button' : 'div', attrs, el('span', { class: 'tn', text: id.charAt(0) === 't' ? label : 'カウンター' }), el('span', { class: 'ts', text: unitSeats(id) + '席' }), el('span', { class: 'tst', text: state_ }));
       return node;
     }
     for (var i = 0; i < nT; i++) wrap.appendChild(tile('t' + i, 'ta' + i));
     wrap.appendChild(tile('counter', 'tcounter'));
+    wrap.appendChild(el('div', { class: 'maplabel maisle', text: '通路' }));
     wrap.appendChild(el('div', { class: 'maplabel mback', text: '奥' }));
     wrap.appendChild(el('div', { class: 'maplabel mdoor', text: '入口' }));
     return wrap;
@@ -319,10 +343,78 @@
       past ? el('p', { class: 'hint', text: '昨日の分です。ネット予約の「来店」か「来なかった」を押してください（14時までです）。' }) : el('div', { class: 'row' },
         el('button', { class: 'primary', type: 'button', text: '＋ 予約を追加', onclick: function () { renderForm(date); } }),
         el('button', { class: r.closed ? 'plain' : 'danger', type: 'button', text: r.closed ? 'お休みを解除する' : 'この日は休み', onclick: function () { toggleClosed(date, !r.closed); } })),
+      dayMapBlock(date, r, past),
       r.list.length ? el('div', null, cards) : el('p', { class: 'empty', text: 'この日の予約は、まだありません。' }),
       el('div', { class: 'row' }, el('button', { class: 'plain', type: 'button', text: '最新にする', onclick: function () { openDay(date); } }))
     ]);
     state.view = 'day';
+  }
+
+
+  /* ---------- 1日の画面の「席の図」：卓を押して、予約の詳細・来店・予約の追加・席つなぎ ---------- */
+
+  // 図で見る時間（state.mapH）と、選んだ空き席（state.mapSel）は、日ごとに持つ
+  function dayMapBlock(date, r, past) {
+    var hrs = state.monthData.hours || { first: FIRST_H, last: LAST_H }, stepH = hrs.step || 1;
+    var lastH = hrs.manualLast || hrs.last;
+    if (state.mapDate !== date) { state.mapDate = date; state.mapH = null; state.mapSel = {}; }
+    if (state.mapH === null) {
+      var firstB = r.list.length ? Math.min.apply(null, r.list.map(function (b) { return b.h; })) : null;
+      var nowH = hrs.nowSlot, d0;
+      if (date === state.monthData.today && typeof nowH === 'number') d0 = Math.min(Math.max(nowH, hrs.first), hrs.last);
+      else if (firstB !== null) d0 = firstB;
+      else d0 = (hrs.first <= 20 && 20 <= hrs.last) ? 20 : hrs.first;
+      state.mapH = d0;
+    }
+    var timeSel = el('select', { id: 'm-h', 'aria-label': '席の図で見る時間' });
+    for (var h = hrs.first; h <= lastH + 1e-9; h += stepH) timeSel.appendChild(el('option', { value: String(h), text: hourLabel(h) }));
+    if (!timeSel.querySelector('option[value="' + state.mapH + '"]')) timeSel.appendChild(el('option', { value: String(state.mapH), text: hourLabel(state.mapH) }));
+    timeSel.value = String(state.mapH);
+    var holder = el('div', { class: 'mapbox' });
+    var bar = el('div', { class: 'mapbar', role: 'status' });
+
+    function onTap(id) {
+      var use = dayUse(r.list, state.mapH);
+      if (id === 'counter') {
+        if (past) { toast('昨日の分のカウンターの予約は、下の一覧から開いてください。', true); return; }
+        renderForm(date, { h: state.mapH, counter: true });
+        return;
+      }
+      var idx = parseInt(id.slice(1), 10);
+      if (use.t[idx] !== undefined) { state.sel = use.t[idx]; renderDetail(); return; }       // 座っている組の予約（来店の記録も、ここから）
+      if (use.near[idx] !== undefined) { state.sel = use.near[idx]; renderDetail(); return; } // 前後に重なる予約（いちばん近いもの）
+      if (use.blocked) { toast('この時間は、満席をこえて入れた予約があるため、テーブルはすべて埋まった扱いです。（日の一覧から、その予約を開いてください）', true); return; }
+      if (past) { toast('昨日の分には、予約を追加できません。', true); return; }
+      if (state.mapSel[id]) delete state.mapSel[id]; else state.mapSel[id] = true;
+      draw();
+    }
+    function draw() {
+      clear(holder); clear(bar);
+      var use = dayUse(r.list, state.mapH), dropped = false;
+      // 選んでいた卓が、あとから使われたら外す（最新にしたとき・戻ったとき）
+      Object.keys(state.mapSel).forEach(function (id) {
+        var i = id.slice(1);
+        if (use.blocked || use.t[i] !== undefined || use.near[i] !== undefined) { delete state.mapSel[id]; dropped = true; }
+      });
+      if (use.blocked) holder.appendChild(el('div', { class: 'mapnote', text: 'この時間は、満席をこえて入れた予約があるため、テーブルはすべて埋まった扱いです。' }));
+      holder.appendChild(seatMap(state.mapSel, use, onTap));
+      var ids = Object.keys(state.mapSel).sort(), seats = 0;
+      ids.forEach(function (u) { seats += unitSeats(u); });
+      if (dropped) bar.appendChild(el('div', { class: 't warn', text: '選んでいた席が使われたので、選びなおしてください。' }));
+      if (!ids.length) {
+        bar.appendChild(el('div', { class: 't', text: past ? '使われている卓を押すと、その予約が開きます（来店の記録もできます）。カウンターの予約は、下の一覧から開いてください。' : '使われている卓を押すと、その予約が開きます。空いている卓を押すと選べます（いくつでも。つながります）。カウンターを押すと、カウンターの予約を入れられます。' }));
+        return;
+      }
+      bar.appendChild(el('div', { class: 't', text: '選んだ席：' + ids.map(unitName).join('・') + '（合計 ' + seats + '席）' }));
+      bar.appendChild(el('button', { class: 'primary', type: 'button', text: 'この席で予約を入れる', onclick: function () { renderForm(date, { h: state.mapH, units: ids }); } }));
+      bar.appendChild(el('button', { class: 'plain', type: 'button', text: '選びなおす', onclick: function () { state.mapSel = {}; draw(); } }));
+    }
+    timeSel.addEventListener('change', function () { state.mapH = Number(timeSel.value); state.mapSel = {}; draw(); });
+    draw();
+    return el('div', { class: 'daymap' },
+      el('div', { class: 'mh' }, el('h2', { text: '席の図' }), el('label', { class: 'mt', for: 'm-h', text: '見る時間' }), timeSel),
+      el('p', { class: 'hint', text: 'ネット予約もここに出ます。「使用中」は、その時間に座っている組です。「前後に予約」は、その時間の前後2時間に予約がある卓です（空きとして選ぶと、席が重なります）。' }),
+      holder, bar);
   }
 
   // 来店ボタンの状態の小さな札（ネット予約だけ）
@@ -457,7 +549,8 @@
   }
   function segValue(form, name) { var x = form.querySelector('input[name="' + name + '"]:checked'); return x ? x.value : ''; }
 
-  function renderForm(date) {
+  // preset（図から来たとき）：{ h:開始時間, units:[選んだ席], counter:true }
+  function renderForm(date, preset) {
     var form = el('form', { novalidate: 'novalidate' });
     var dateIn = el('input', { type: 'date', id: 'f-date', required: 'required', value: date, min: state.monthData.today, max: state.monthData.last });
     var timeSel = el('select', { id: 'f-h' });
@@ -479,6 +572,15 @@
     dateIn.addEventListener('change', lockPast);
     dateIn.addEventListener('input', lockPast);
     lockPast();
+    var wantH = (preset && typeof preset.h === 'number') ? String(preset.h) : null, timeNote = '', userTime = false;
+    function goWanted() { // 図で選んだ時間が使えるなら、その時間にする（来店に切りかえたときも、元の時間に戻る）
+      if (wantH === null || userTime) return;
+      var po = timeSel.querySelector('option[value="' + wantH + '"]');
+      if (po && !po.disabled) timeSel.value = wantH;
+    }
+    goWanted();
+    if (wantH !== null && timeSel.value !== wantH) timeNote = '図で選んだ ' + hourLabel(Number(wantH)) + ' は、もう過ぎているので、時間を変えました。（あとから入れるときは、「来店」を選ぶと、元の時間にできます）';
+    timeSel.addEventListener('change', function () { userTime = true; timeNote = ''; });
     var people = el('input', { type: 'number', id: 'f-people', inputmode: 'numeric', min: '1', max: String((state.monthData.max || MAX_PEOPLE).table), value: '2' });
     var name = el('input', { type: 'text', id: 'f-name', maxlength: '30', autocomplete: 'off', placeholder: '例）山田 太郎' });
     var tel = el('input', { type: 'tel', id: 'f-tel', inputmode: 'tel', maxlength: '14', autocomplete: 'off', placeholder: '例）09012345678' });
@@ -489,7 +591,7 @@
     var submit = el('button', { class: 'primary', type: 'submit', text: '予約を入れる' });
 
     form.appendChild(field('日付', dateIn, '今日から60日先まで。当日もOKです。', 'f-date'));
-    form.appendChild(field('開始の時間', timeSel, '1回2時間で数えます。', 'f-h'));
+    form.appendChild(field('開始の時間', timeSel, '1回2時間で数えます。' + (timeNote ? '\n' + timeNote : ''), 'f-h'));
     // 席をつなぐ（大人数・貸切）：席の図をタップして選ぶ。選んだ席は、その時間、ネットでは満席になる
     var maxes = state.monthData.max || MAX_PEOPLE;
     var linkOn = false, selUnits = {};
@@ -498,7 +600,7 @@
     var seatRow = el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), seg('seat', SEAT_PICK, 'table'));
     var mapBox = el('div', { class: 'mapbox' });
     var mapSum = el('div', { class: 'mapsum', role: 'status' });
-    var linkBtn = el('button', { class: 'plain linkbtn', type: 'button', 'aria-pressed': 'false', text: '席をつなぐ（大人数・貸切）' });
+    var linkBtn = el('button', { class: 'plain linkbtn', type: 'button', 'aria-pressed': 'false', text: '図から席を選ぶ（卓の指定・つなぐ）' });
     mapBox.hidden = true; mapSum.hidden = true;
     function drawMap() {
       clear(mapBox); clear(mapSum);
@@ -518,7 +620,7 @@
       linkOn = !linkOn;
       seatRow.hidden = linkOn; mapBox.hidden = !linkOn; mapSum.hidden = !linkOn;
       linkBtn.setAttribute('aria-pressed', linkOn ? 'true' : 'false');
-      linkBtn.textContent = linkOn ? '席をつなぐのをやめる' : '席をつなぐ（大人数・貸切）';
+      linkBtn.textContent = linkOn ? '図から選ぶのをやめる' : '図から席を選ぶ（卓の指定・つなぐ）';
       people.max = String(linkOn ? maxes.multi : maxes.table);
       if (linkOn) drawMap();
     });
@@ -532,17 +634,20 @@
       api('cal_day', { date: d }).then(function (r) { if (dateIn.value !== d) return; occ = r && r.ok ? r.list : []; occFail = !(r && r.ok); if (linkOn) drawMap(); });
     });
     form.appendChild(seatRow);
-    form.appendChild(el('div', { class: 'f' }, linkBtn, el('div', { class: 'hint', text: '大人数や、貸切のときに使います。選んだ席は、その時間、ネットでは満席になります。' })));
+    form.appendChild(el('div', { class: 'f' }, linkBtn, el('div', { class: 'hint', text: '卓を決めたいとき、大人数や貸切のときに使います。選んだ席は、その時間、ネットでは満席になります。' })));
     form.appendChild(mapBox);
     form.appendChild(mapSum);
     form.appendChild(field('人数', people, null, 'f-people'));
     form.appendChild(el('div', { class: 'f' }, el('div', { class: 'lab', text: 'どこで受けた予約？' }), seg('src', { tel: SRC.tel, sns: SRC.sns, walk: SRC.walk }, 'tel')));
-    form.addEventListener('change', function (e) { if (e.target && e.target.name === 'src') lockPast(); });
+    form.addEventListener('change', function (e) { if (e.target && e.target.name === 'src') { lockPast(); goWanted(); if (timeSel.value === wantH) timeNote = ''; } });
     form.appendChild(field('お名前', name, '空のままでもよいです。（「名前なし」で入ります）', 'f-name'));
     form.appendChild(field('電話番号', tel, '空のままでもよいです。', 'f-tel'));
     form.appendChild(el('div', { class: 'f' }, el('label', { for: 'f-note', text: 'ご要望・ご質問' }), note, counter));
     form.appendChild(err);
     form.appendChild(el('div', { class: 'row' }, el('button', { class: 'plain', type: 'button', text: 'やめる', onclick: renderDay }), submit));
+
+    if (preset && preset.units && preset.units.length) { preset.units.forEach(function (u) { selUnits[u] = true; }); linkBtn.click(); }
+    else if (preset && preset.counter) { var cr = form.querySelector('input[name="seat"][value="counter"]'); if (cr) cr.checked = true; }
 
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -571,7 +676,7 @@
       setBusy(false);
       if (r.ok) {
         toast(r.dup ? 'すでに入っています（番号' + r.no + '）' : '予約を入れました（番号' + r.no + '）');
-        state.date = body.date;
+        state.date = body.date; state.mapSel = {};
         return openDay(body.date);
       }
       var ask = r.reason === 'closed' ? 'closed' : r.reason === 'full' ? 'full' : r.reason === 'cap' ? 'cap' : '';
@@ -633,7 +738,7 @@
       : field('日付', dateIn, '今日から60日先まで。', 'e-date'));
     form.appendChild(field('開始の時間', timeSel, '1回2時間で数えます。', 'e-h'));
     form.appendChild(isMulti
-      ? el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), el('div', { text: unitsOf(b).map(unitName).join('・') }), el('div', { class: 'hint', text: '席つなぎの予約は、席の組み合わせを直せません。変えるときは、取り消して、入れ直してください。' }))
+      ? el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), el('div', { text: unitsOf(b).map(unitName).join('・') }), el('div', { class: 'hint', text: '席を指定した予約は、席の組み合わせを直せません。変えるときは、取り消して、入れ直してください。' }))
       : el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), seg('seat', SEAT_PICK, b.seat)));
     form.appendChild(field('人数', people, null, 'e-people'));
     form.appendChild(field('お名前', name, '空のままでもよいです。（「名前なし」で入ります）', 'e-name'));
