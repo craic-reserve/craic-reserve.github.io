@@ -132,7 +132,7 @@
     });
     return u;
   }
-  // 席の図（上が奥・入口は右下）。お店は横長。いちばん奥＝カウンター（くっつけられない）／手前の横1列＝左から C・B（4人）・A（2人）／その奥＝D・E（4人。C・B の1つ奥）／右端の縦＝F（奥）・G（6人）。どのテーブルもくっつけられる。
+  // 席の図（上が奥）。お店は横長。いちばん奥＝カウンター（くっつけられない）／手前の横1列＝左から C・B（4人）・A（2人）、その右が入口（奥へ続く通路）、さらに右の G（6人）／C・B・A の奥＝D・E（4人。ひとまわり大きく、D は C と B の半分、E は B の半分と A）／G の奥＝F（6人）。どのテーブルもくっつけられる。
   // ※卓の大きさは GAS の tables の順（[2,4,4,4,4,6,6]）。並びは calendar.css の .ta0〜.ta6 で決めている。
   // ※並びは本人の指示（12/4 夜）。オーナーの確認はまだ
   // sel＝選んでいる席 {id:true}、use＝使われている席（usage の結果。なければ null）、onToggle＝押したときの動き（なければ、見るだけ）
@@ -157,7 +157,7 @@
     for (var i = 0; i < nT; i++) wrap.appendChild(tile('t' + i, 'ta' + i));
     wrap.appendChild(tile('counter', 'tcounter'));
     wrap.appendChild(el('div', { class: 'maplabel mback', text: '奥' }));
-    wrap.appendChild(el('div', { class: 'maplabel mdoor', text: '入口' }));
+    wrap.appendChild(el('div', { class: 'maplabel mdoor', text: '↑ 入口' }));
     return wrap;
   }
 
