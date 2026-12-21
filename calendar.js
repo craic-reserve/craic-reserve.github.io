@@ -13,7 +13,7 @@
   var WEEK = '日月火水木金土';
   var SEAT = { counter: 'カウンター', table: 'テーブル', multi: '席を指定（卓・つなぎ）' };
   var SEAT_PICK = { counter: SEAT.counter, table: SEAT.table }; // 予約の追加で選べる席（「席つなぎ」は、別のボタンで）
-  var TYPE = { seat: '席のみ' }; // 宴会・コースの特別扱いはしない（予約データの形を変えないため、'seat' だけ残してある）
+  var TYPE = { seat: '席のみ', course: '宴会コース（税込4,400円・料理＋2時間飲み放題）' }; // 12/21：ネットで「宴会コース」を選べるようにした。昔の予約は type が 'seat'
   var SRC = { web: 'ネット', tel: '電話', sns: 'LINE・SNS', walk: '来店' };
   var FIRST_H = 17, LAST_H = 27;             // GASから教われなかったときだけ使う（ふだんは cal_month の返事の hours を使う）
   var MAX_PEOPLE = { counter: 8, table: 30, multi: 38 }; // 同上（max）。本当の確認は、GASがする
@@ -323,6 +323,7 @@
     var cards = r.list.map(function (b) {
       var chips = el('div', { class: 'chips' }, el('span', { class: 'chip', text: SRC[b.src] || SRC.web }),
         b.src === 'web' && r.canVisit ? visitChip(b) : null,
+        b.type === 'course' ? el('span', { class: 'chip note', text: '宴会コース' }) : null,
         b.note ? el('span', { class: 'chip note', text: '★ご要望あり' }) : null,
         b.ov ? el('span', { class: 'chip over', text: '満席をこえて入れた' }) : null,
         b.cf ? el('span', { class: 'chip over', text: '入れたとき席が重なっていた' }) : null);
@@ -413,7 +414,7 @@
     draw();
     return el('div', { class: 'daymap' },
       el('div', { class: 'mh' }, el('h2', { text: '席の図' }), el('label', { class: 'mt', for: 'm-h', text: '見る時間' }), timeSel),
-      el('p', { class: 'hint', text: 'ネット予約もここに出ます。「使用中」は、その時間に座っている組です。「前後に予約」は、その時間の前後2時間に予約がある卓です（空きとして選ぶと、席が重なります）。' }),
+      el('p', { class: 'hint', text: 'ネット予約もここに出ます。「使用中」は、その時間に座っている組です。「前後に予約」は、その時間の前後2時間に予約がある卓です（空きとして選ぶと、席が重なります）。席だけの予約は時間制なしですが、図では2時間で数えています。' }),
       holder, bar);
   }
 
@@ -466,6 +467,7 @@
         item('電話番号', tel),
         item('人数・席', b.people + '名　' + SEAT[b.seat] + (tb && b.seat !== 'multi' ? '（卓 ' + tb + '）' : '')),
         b.seat === 'multi' ? item('つないだ席', el('div', null, el('div', { text: unitsOf(b).map(unitName).join('・') }), seatMap(selOf(b), null, null))) : null,
+        b.type === 'course' ? item('ご利用', TYPE.course) : null,
         item('受けた経路', SRC[b.src] || SRC.web),
         item('ご要望・ご質問', b.note || '（なし）', 'note'),
         b.ov ? item('メモ', b.seat === 'table'
@@ -591,7 +593,7 @@
     var submit = el('button', { class: 'primary', type: 'submit', text: '予約を入れる' });
 
     form.appendChild(field('日付', dateIn, '今日から60日先まで。当日もOKです。', 'f-date'));
-    form.appendChild(field('開始の時間', timeSel, '1回2時間で数えます。' + (timeNote ? '\n' + timeNote : ''), 'f-h'));
+    form.appendChild(field('開始の時間', timeSel, '席の空きは、1回2時間で数えます。' + (timeNote ? '\n' + timeNote : ''), 'f-h'));
     // 席をつなぐ（大人数・貸切）：席の図をタップして選ぶ。選んだ席は、その時間、ネットでは満席になる
     var maxes = state.monthData.max || MAX_PEOPLE;
     var linkOn = false, selUnits = {};
@@ -736,7 +738,7 @@
     form.appendChild(isWeb
       ? el('div', { class: 'f' }, el('div', { class: 'lab', text: '日付' }), el('div', { text: dateLabel(date0) }), el('div', { class: 'hint', text: 'ネット予約の日付は、直せません。日付を変えるときは、取り消して、入れ直してください。' }))
       : field('日付', dateIn, '今日から60日先まで。', 'e-date'));
-    form.appendChild(field('開始の時間', timeSel, '1回2時間で数えます。', 'e-h'));
+    form.appendChild(field('開始の時間', timeSel, '席の空きは、1回2時間で数えます。', 'e-h'));
     form.appendChild(isMulti
       ? el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), el('div', { text: unitsOf(b).map(unitName).join('・') }), el('div', { class: 'hint', text: '席を指定した予約は、席の組み合わせを直せません。変えるときは、取り消して、入れ直してください。' }))
       : el('div', { class: 'f' }, el('div', { class: 'lab', text: '席' }), seg('seat', SEAT_PICK, b.seat)));
@@ -759,7 +761,7 @@
       var mx = maxes[seatV];
       if (!(p >= 1 && p <= mx)) { err.textContent = SEAT[seatV] + 'は、1〜' + mx + '名で入れてください。'; people.focus(); return; }
       if (telV && !/^0\d{9,10}$/.test(telV)) { err.textContent = ERR.tel; tel.focus(); return; }
-      var body = { date: date0, no: b.no, h: Number(timeSel.value), people: p, seat: seatV, type: 'seat', name: name.value, tel: telV, note: note.value };
+      var body = { date: date0, no: b.no, h: Number(timeSel.value), people: p, seat: seatV, type: b.type === 'course' ? 'course' : 'seat', name: name.value, tel: telV, note: note.value };
       if (dateIn && dateIn.value !== date0) body.newDate = dateIn.value;
       submit.disabled = true;
       sendEdit(body, err, submit);

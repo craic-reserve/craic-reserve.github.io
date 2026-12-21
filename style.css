@@ -238,9 +238,9 @@ ul.menu b{color:var(--gold);font-weight:400;white-space:nowrap}
 .choice-item span{display:block;text-align:center;font-size:16px;padding:10px 12px;border:1px solid #f0c75a99;background:#ffffff14;cursor:pointer}
 .choice-item input:checked + span{background:var(--gold);color:#15110e;font-weight:700}
 .choice-item input:focus-visible + span{outline:2px solid var(--gold);outline-offset:2px}
-.seat-choice{flex-direction:column}
-.seat-choice .choice-item{flex:1 1 auto}
-.seat-choice .choice-item span{text-align:left;padding:12px 14px}
+.seat-choice,.type-choice{flex-direction:column}
+.seat-choice .choice-item,.type-choice .choice-item{flex:1 1 auto}
+.seat-choice .choice-item span,.type-choice .choice-item span{text-align:left;padding:12px 14px}
 .choice-item small{display:block;margin-top:4px;font-size:12px;font-weight:400;line-height:1.5;opacity:.85;letter-spacing:.02em}
 .reserve-form select:disabled{opacity:.7}
 .consent{display:grid;gap:8px;padding:12px 14px;border:1px dashed #f0c75a88;background:#ffffff0c}

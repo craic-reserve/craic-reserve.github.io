@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1203b">
+<link rel="stylesheet" href="style.css?v=1221a">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
             <label for="rDate">ご来店の日</label>
             <input id="rDate" type="date" required>
             <p class="late-hint" id="rLateHint" role="alert" hidden></p>
+            <p class="late-hint" id="rCourseHint" role="alert" hidden></p>
             <p class="field-hint">夜中の0時〜5時にご来店の場合は、前の日をお選びください（例：土曜の深夜1時 → 金曜）。</p>
           </div>
           <div>
@@ -45,6 +46,13 @@
             <select id="rPeople" required></select>
           </div>
         </div>
+        <fieldset class="choice-set">
+          <legend>ご利用内容</legend>
+          <div class="choice type-choice">
+            <label class="choice-item"><input type="radio" name="type" value="seat" checked><span>席だけ予約<small>お時間の制限はありません（閉店は翌5:00）</small></span></label>
+            <label class="choice-item"><input type="radio" name="type" value="course"><span>宴会コース　4,400円（1名様・税込）<small>料理＋2時間飲み放題</small><small>4名様から・ご来店の2日前までのご予約です</small></span></label>
+          </div>
+        </fieldset>
         <fieldset class="choice-set">
           <legend>お席</legend>
           <div class="choice seat-choice">
@@ -54,7 +62,7 @@
           <p class="field-hint">31名様以上のご予約・貸切のご相談は、お電話でお願いします。</p>
         </fieldset>
         <div>
-          <label for="rTime">開始のお時間（2時間制）</label>
+          <label for="rTime">開始のお時間（30分ごと）</label>
           <select id="rTime" required disabled></select>
           <p class="field-hint" id="rTimeHint" hidden></p>
         </div>
@@ -109,7 +117,7 @@
   <p class="copy">© <span id="year"></span> <span data-shop="name"></span></p>
 </footer>
 
-<script src="shop-data.js?v=1125a"></script>
-<script src="main.js?v=1203b"></script>
+<script src="shop-data.js?v=1221a"></script>
+<script src="main.js?v=1221a"></script>
 </body>
 </html>

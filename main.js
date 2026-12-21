@@ -94,6 +94,9 @@
       var sending = false, availSeq = 0;
       var tsId = null, tsToken = '', tsLoading = false;
       var SEAT_TXT = { counter: 'カウンター', table: 'テーブル席' };
+      var courseDays = Number(R.courseDaysBefore) || 2, coursePrice = Number(R.coursePrice) || 4400, courseMin = Number(R.courseMinPeople) || 4;
+      function timeText(t, h) { return hourLabel(h) + '〜' + (t === 'course' ? hourLabel(h + stay) : ''); } // 終わりの時間は、2時間制の宴会コースだけに出す
+      function typeTxt(t) { return t === 'course' ? '宴会コース（1名様 税込' + coursePrice.toLocaleString('ja-JP') + '円' + (R.courseNote ? '／' + R.courseNote : '') + '）' : '席だけ予約'; }
       var stay = Number(R.stayHours) || 2;
 
       // 日本時間の「今日」から n 日後（yyyy-mm-dd）。お客さんの端末の時計や地域に左右されないようにする
@@ -161,11 +164,12 @@
       function fillPeople() {
         var sk = checked('seat');
         var max = sk === 'counter' ? (Number(R.counterMax) || 8) : (Number(R.tableMax) || 30);
+        var min = checked('type') === 'course' ? courseMin : 1; // 宴会コースは4名から
         var keep = fPeople.value;
         fPeople.textContent = '';
-        fPeople.appendChild(el('option', { value: '', text: '選んでください' }));
-        for (var n = 1; n <= max; n++) fPeople.appendChild(el('option', { value: String(n), text: n + '名' }));
-        if (keep && Number(keep) <= max) fPeople.value = keep;
+        fPeople.appendChild(el('option', { value: '', text: min > 1 ? '選んでください（' + min + '名から）' : '選んでください' }));
+        for (var n = min; n <= max; n++) fPeople.appendChild(el('option', { value: String(n), text: n + '名' }));
+        if (keep && Number(keep) >= min && Number(keep) <= max) fPeople.value = keep;
       }
       fillPeople();
 
@@ -183,20 +187,24 @@
         hint.hidden = false;
       }
       function loadSlots() {
+        availSeq++; // 条件が変わったら、前の問い合わせの答えは使わない（選びなおしの途中で、古い空きが出ないように）
         var date = fDate.value, people = fPeople.value, seat = checked('seat');
         if (!date || !people || !seat) { resetTime(); return; }
         if (date < jstDay(1)) { resetTime('当日のご予約は、お電話でお願いします'); return; }
+        if (checked('type') === 'course' && date < jstDay(courseDays)) { resetTime('宴会コースは、ご来店の' + courseDays + '日前までのご予約です'); return; }
         if (date > jstDay(days)) { resetTime('日付を選びなおしてください'); return; }
         if (closed.indexOf(date) >= 0) { resetTime('お店のお休みの日です'); return; }
         if (!window.fetch) { resetTime('お電話でご予約をお願いします'); return; }
-        var seq = ++availSeq, keep = fTime.value;
+        var seq = ++availSeq, keep = fTime.value, tp = checked('type') || 'seat';
         resetTime('空きを確かめています…');
-        fetch(R.endpoint + '?action=avail&date=' + encodeURIComponent(date) + '&people=' + encodeURIComponent(people) + '&seat=' + encodeURIComponent(seat))
+        fetch(R.endpoint + '?action=avail&date=' + encodeURIComponent(date) + '&people=' + encodeURIComponent(people) + '&seat=' + encodeURIComponent(seat) + '&type=' + encodeURIComponent(tp))
           .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
           .then(function (res) {
             if (seq !== availSeq) return; // もっと新しい問い合わせがあるときは、古い答えは使わない
             if (!res || !res.ok) {
               resetTime(res && res.reason === 'paused' ? 'ただいま、ネット予約をお休みしています'
+                : res && res.reason === 'course_min' ? '宴会コースは、' + courseMin + '名様からです'
+                : res && res.reason === 'course_late' ? '宴会コースは、ご来店の' + courseDays + '日前までのご予約です'
                 : res && (res.reason === 'late' || res.reason === 'far') ? '受付は前日の23:59までです。日付を選びなおしてください'
                 : 'うまく確かめられませんでした。お電話でお願いします');
               return;
@@ -213,7 +221,7 @@
                 grp = el('optgroup', { label: (hh >= 24 ? '深夜' + (hh - 24) : hh) + '時台' });
                 fTime.appendChild(grp);
               }
-              var o = el('option', { value: String(s.h), text: hourLabel(s.h) + '〜' + hourLabel(s.h + stay) + (s.ok ? '' : '（満席）') });
+              var o = el('option', { value: String(s.h), text: timeText(tp, s.h) + (s.ok ? '' : '（満席）') });
               if (s.ok) any = true; else o.disabled = true;
               grp.appendChild(o);
             });
@@ -283,7 +291,9 @@
         if (d.date > jstDay(days)) return [days + '日より先のご予約は、お電話でお願いします。', fDate, true];
         if (closed.indexOf(d.date) >= 0) return ['その日は、お店がお休みです。別の日を選んでください。', fDate];
         if (!d.people) return ['人数を選んでください。', fPeople];
+        if (d.type === 'course' && Number(d.people) < courseMin) return ['宴会コースは、' + courseMin + '名様からです。', fPeople];
         if (!d.seat) return ['お席（カウンター／テーブル席）を選んでください。', null];
+        if (d.type === 'course' && d.date < jstDay(courseDays)) return ['宴会コースは、ご来店の' + courseDays + '日前までのご予約です。日付を選びなおすか、「席だけ予約」でお選びください（お急ぎのときは、お電話でお願いします）。', fDate, true];
         if (!d.h) return ['お時間を選んでください。', fTime];
         if (!d.name) return ['お名前を入れてください。', fName];
         if (!/^0\d{9,10}$/.test(d.tel)) return ['お電話番号を、市外局番から数字で入れてください（例：090-1234-5678）。', fTel];
@@ -312,23 +322,25 @@
         done.appendChild(el('p', { class: 'sum' }, [
           '予約番号　' + no, el('br'),
           dateLabel(d.date), el('br'),
-          hourLabel(d.h) + '〜' + hourLabel(d.h + stay) + '（' + stay + '時間）', el('br'),
+          timeText(d.type, d.h) + (d.type === 'course' ? '（' + stay + '時間制）' : '（時間制なし）'), el('br'),
           d.h >= 24 ? '（' + shortLabel(d.date) + 'の営業日 ＝ 翌日の午前' + amLabel(d.h) + '）' : null, d.h >= 24 ? el('br') : null,
           d.people + '名　' + SEAT_TXT[d.seat], el('br'),
+          'ご利用　' + typeTxt(d.type), el('br'),
           'お名前　' + d.name + ' 様', el('br'),
           'メール　' + d.email
         ]));
         if (mailOk === true) {
-          done.appendChild(el('p', null, ['ご入力のメールアドレスに、確認メールをお送りしました。', el('br'), 'キャンセルは、メールのURLから、メールに書いてある期限（ご来店の前日の23:59）までできます。', el('br'), '届かないときは、迷惑メールのフォルダもご確認ください。']));
+          done.appendChild(el('p', null, ['ご入力のメールアドレスに、確認メールをお送りしました。', el('br'), 'キャンセルは、メールのURLから、メールに書いてある期限（' + (d.type === 'course' ? 'ご来店の' + courseDays + '日前' : 'ご来店の前日') + 'の23:59）までできます。', el('br'), '届かないときは、迷惑メールのフォルダもご確認ください。']));
         } else if (mailOk !== false) {
           done.appendChild(el('p', null, ['先にお送りした確認メールを、ご確認ください。', el('br'), '届かないときは、迷惑メールのフォルダを見て、それでもないときは、お電話でお願いします。']));
         } else {
           done.appendChild(el('p', { class: 'mail-ng' }, ['確認メールを送れませんでした。', el('br'), 'ご予約は確定しています。キャンセルをご希望のときは、お電話でお願いします。']));
         }
-        if (R.cancelPolicy && R.cancelPolicy.length) {
+        var doneLines = (R.cancelDone && R.cancelDone[d.type]) || R.cancelPolicy;
+        if (doneLines && doneLines.length) {
           var ul2 = el('ul', { class: 'cancel-list' });
           // メールを送れなかったときは、「メールのURLから」の1行目は出さない（「お電話で」と食い違って見えるため）
-          (mailOk === false ? R.cancelPolicy.slice(1) : R.cancelPolicy).forEach(function (t) { ul2.appendChild(el('li', null, [txt(t)])); });
+          (mailOk === false && doneLines !== R.cancelPolicy ? doneLines.slice(1) : doneLines).forEach(function (t) { ul2.appendChild(el('li', null, [txt(t)])); });
           done.appendChild(el('div', { class: 'cancel-policy' }, [el('h4', { text: 'キャンセルについて' }), ul2]));
         }
         if (d.note) {
@@ -339,7 +351,7 @@
         done.appendChild(el('p', { class: 'more' }, [el('a', { class: 'btn', href: telHref, text: '電話する' })]));
         var again = el('button', { class: 'btn', type: 'button', text: '別の予約を入れる' });
         again.addEventListener('click', function () {
-          done.hidden = true; form.hidden = false; form.reset(); clearBad(); errBox.hidden = true; setDateRange(); if ($('rLateHint')) $('rLateHint').hidden = true;
+          done.hidden = true; form.hidden = false; form.reset(); clearBad(); errBox.hidden = true; setDateRange(); if ($('rLateHint')) $('rLateHint').hidden = true; if ($('rCourseHint')) $('rCourseHint').hidden = true;
           fillPeople(); resetTime(); resetTs();
           $('reserve').scrollIntoView({ block: 'start' });
         });
@@ -355,6 +367,8 @@
         closed: ['その日は、お店がお休みです。別の日を選んでください。', false],
         url: ['ご要望・ご質問の欄に、URL（http…）は入れられません。', false],
         email: ['メールアドレスを、正しく入れてください（例：example@gmail.com）。', false],
+        course_min: ['宴会コースは、' + courseMin + '名様からです。人数を選びなおすか、「席だけ予約」でお選びください。', false],
+        course_late: ['宴会コースは、ご来店の' + courseDays + '日前までのご予約です。日付を選びなおすか、「席だけ予約」でお選びください。', true],
         full: ['ちょうど、その時間が埋まりました。別の時間・お席をお選びください。', false],
         verify: ['「人間かどうかの確認」が通りませんでした。もう一度お試しください。うまくいかないときは、お電話でお願いします。', true],
         bad: ['入力の内容を確かめてください。うまくいかないときは、お電話でお願いします。', true]
@@ -373,16 +387,29 @@
           lateHint.hidden = false;
         } else lateHint.hidden = true;
       }
+      // 宴会コースを選んだとき、日付欄のすぐ下に「2日前まで」を出す（日付が近すぎるときだけ）
+      var courseHint = $('rCourseHint');
+      function updateCourse() {
+        if (!courseHint) return;
+        if (checked('type') === 'course' && fDate.value && fDate.value >= jstDay(1) && fDate.value < jstDay(courseDays)) {
+          courseHint.textContent = '宴会コースは、ご来店の' + courseDays + '日前までのご予約です。この日は「席だけ予約」でお選びください（お急ぎのときは、お電話でお願いします）。';
+          courseHint.hidden = false;
+        } else courseHint.hidden = true;
+      }
+      fDate.addEventListener('input', updateCourse);
       fDate.addEventListener('input', updateLate);
       fDate.addEventListener('change', function () {
         clearBad(); errBox.hidden = true;
-        updateLate();
+        updateLate(); updateCourse();
         if (fDate.value && fDate.value < jstDay(1)) showErr('ネット予約は前日の23:59までです。当日のご予約は、お電話でお願いします。', null, true);
         else if (closed.indexOf(fDate.value) >= 0) showErr('その日は、お店がお休みです。別の日を選んでください。', null);
         loadSlots();
       });
       fPeople.addEventListener('change', loadSlots);
       fTime.addEventListener('change', updateHint);
+      form.querySelectorAll('input[name="type"]').forEach(function (r) {
+        r.addEventListener('change', function () { clearBad(); errBox.hidden = true; fillPeople(); updateCourse(); loadSlots(); });
+      });
       form.querySelectorAll('input[name="seat"]').forEach(function (r) {
         r.addEventListener('change', function () { fillPeople(); loadSlots(); });
       });
@@ -392,7 +419,7 @@
         if (sending) return;
         clearBad(); errBox.hidden = true;
         var d = {
-          date: fDate.value, h: Number(fTime.value) || 0, people: fPeople.value, seat: checked('seat'), type: 'seat',
+          date: fDate.value, h: Number(fTime.value) || 0, people: fPeople.value, seat: checked('seat'), type: checked('type') === 'course' ? 'course' : 'seat',
           name: fName.value.trim(), tel: onlyDigits(fTel.value), email: fEmail.value.trim().toLowerCase(), note: fNote.value.trim(), website: $('rWebsite').value
         };
         var bad = check(d);
@@ -413,7 +440,7 @@
             resetTs(); // 確認の札は1回しか使えない
             var f = FAIL[res && res.reason];
             if (res && res.reason === 'full') loadSlots();
-            if (f) showErr(f[0], res.reason === 'late' || res.reason === 'far' || res.reason === 'closed' ? fDate : (res.reason === 'full' ? fTime : (res.reason === 'url' ? fNote : (res.reason === 'email' ? fEmail : null))), f[1]);
+            if (f) showErr(f[0], res.reason === 'late' || res.reason === 'far' || res.reason === 'closed' || res.reason === 'course_late' ? fDate : (res.reason === 'course_min' ? fPeople : res.reason === 'full' ? fTime : (res.reason === 'url' ? fNote : (res.reason === 'email' ? fEmail : null))), f[1]);
             else showErr('うまく受け付けられませんでした。お手数ですが、お電話でご予約をお願いします。', null, true);
           })
           .catch(function (err) {

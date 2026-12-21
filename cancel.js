@@ -61,9 +61,11 @@
     return el('p', { class: 'sum' }, [
       '予約番号　' + i.no, el('br'),
       dateLabel(i.date), el('br'),
-      hourLabel(i.h) + '〜' + hourLabel(i.h + STAY) + '（' + STAY + '時間）', el('br'),
+      hourLabel(i.h) + '〜' + (i.type === 'course' ? hourLabel(i.h + STAY) + '（' + STAY + '時間制）' : '（時間制なし）'), el('br'),
       i.h >= 24 ? '（' + shortDate(i.date) + 'の営業日の続き＝翌日の午前' + (Math.floor(i.h + 1e-9) - 24) + ':' + ('0' + Math.round((i.h - Math.floor(i.h + 1e-9)) * 60)).slice(-2) + '）' : null, i.h >= 24 ? el('br') : null,
-      i.people + '名　' + (SEAT_TXT[i.seat] || '')
+      i.people + '名　' + (SEAT_TXT[i.seat] || ''),
+      i.type === 'course' ? el('br') : null,
+      i.type === 'course' ? '宴会コース（1名様 税込4,400円／料理＋2時間飲み放題）' : null
     ]);
   }
   // 当日以降：ネットではできない
@@ -82,7 +84,7 @@
     if (!res.canCancel) { lateView(res); return; }
     clear();
     box.appendChild(summary(res));
-    box.appendChild(el('p', { class: 'cancel-msg' }, [res.until ? shortDate(res.until) + 'の23:59までのキャンセルなので、料金はかかりません。' : 'ご来店の前日の23:59までのキャンセルなので、料金はかかりません。', el('br'), 'この予約を、キャンセルしますか？']));
+    box.appendChild(el('p', { class: 'cancel-msg' }, [res.type === 'course' ? (res.until ? shortDate(res.until) : 'ご来店の2日前') + 'の23:59までのキャンセルです。' : res.until ? shortDate(res.until) + 'の23:59までのキャンセルなので、料金はかかりません。' : 'ご来店の前日の23:59までのキャンセルなので、料金はかかりません。', el('br'), 'この予約を、キャンセルしますか？']));
     var go = el('button', { class: 'btn cancel-go', type: 'button', text: 'この予約をキャンセルする' });
     var busy = false;
     go.addEventListener('click', function () {
