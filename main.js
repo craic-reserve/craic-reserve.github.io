@@ -140,6 +140,16 @@
         box.appendChild(document.createTextNode(labels));
         box.hidden = false;
       }
+      // 宴会コースの料理内容（オーナーがLINEで「コース変更」と送ったもの）。入っていないとき・取れないときは、何も出さない
+      function renderCourseMenu(text) {
+        var box = $('rCourseMenu');
+        if (!box || typeof text !== 'string' || !text.trim()) return;
+        box.textContent = '';
+        box.appendChild(el('b', { text: '宴会コースのお料理（一例）' }));
+        box.appendChild(el('p', { class: 'course-menu-text', text: text }));
+        box.appendChild(el('p', { class: 'field-hint', text: '※仕入れや季節で、内容が変わることがあります。' }));
+        box.hidden = false;
+      }
       if (window.fetch) {
         fetch(R.endpoint + '?action=closed')
           .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -152,6 +162,7 @@
               pb.hidden = false;
               return;
             }
+            if (res && res.ok) renderCourseMenu(res.course);
             if (res && res.ok && Array.isArray(res.closed)) {
               closed = res.closed.filter(function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort();
               renderClosed();

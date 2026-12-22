@@ -242,6 +242,11 @@ ul.menu b{color:var(--gold);font-weight:400;white-space:nowrap}
 .seat-choice .choice-item,.type-choice .choice-item{flex:1 1 auto}
 .seat-choice .choice-item span,.type-choice .choice-item span{text-align:left;padding:12px 14px}
 .choice-item small{display:block;margin-top:4px;font-size:12px;font-weight:400;line-height:1.5;opacity:.85;letter-spacing:.02em}
+/* 宴会コースの料理内容（12/23）。送られた文の改行を、そのまま見せる */
+.course-menu{margin-top:10px;padding:12px 14px;border-left:3px solid var(--gold);background:#ffffff0c;font-size:14px;line-height:1.8}
+.course-menu b{color:var(--gold);font-weight:600}
+.course-menu-text{margin:6px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.course-menu[hidden]{display:none}
 .reserve-form select:disabled{opacity:.7}
 .consent{display:grid;gap:8px;padding:12px 14px;border:1px dashed #f0c75a88;background:#ffffff0c}
 .consent-text{margin:0;font-size:13px;line-height:1.8;color:var(--sub)}
