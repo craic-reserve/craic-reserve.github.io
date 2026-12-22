@@ -145,7 +145,7 @@
         var box = $('rCourseMenu');
         if (!box || typeof text !== 'string' || !text.trim()) return;
         box.textContent = '';
-        box.appendChild(el('b', { text: '宴会コースのお料理（一例）' }));
+        box.appendChild(el('b', { text: '宴会コースのお料理' }));
         box.appendChild(el('p', { class: 'course-menu-text', text: text }));
         box.appendChild(el('p', { class: 'field-hint', text: '※仕入れや季節で、内容が変わることがあります。' }));
         box.hidden = false;
